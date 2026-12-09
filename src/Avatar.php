@@ -44,12 +44,10 @@ final class Avatar
         imagealphablending($dst, false);
         imagesavealpha($dst, true);
         imagecopyresampled($dst, $src, 0, 0, intdiv($w - $side, 2), intdiv($h - $side, 2), self::SIZE, self::SIZE, $side, $side);
-        imagedestroy($src);
         $dir = self::dir();
         if (!is_dir($dir) && !@mkdir($dir, 0770, true)) return lt('Das Foto konnte nicht gespeichert werden.');
         $name = (int) $m['id'] . '-' . bin2hex(random_bytes(8)) . '.webp';
         $ok = imagewebp($dst, $dir . '/' . $name, 82);
-        imagedestroy($dst);
         if (!$ok) return lt('Das Foto konnte nicht gespeichert werden.');
         self::remove($m);
         Repo::updateMember((int) $m['id'], ['avatar' => $name]);

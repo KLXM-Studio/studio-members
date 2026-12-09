@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 – 2026-12-09
+
+- PHP 8.5/8.6: Profilfoto ohne `imagedestroy()` (seit PHP 8.5 veraltet, ohne Wirkung).
+
 ## 0.1.7 – 2026-10-16
 
 - Geschützte Pools anderer Erweiterungen (`pool.json` `owner`, z. B. die Shootings der Bildauswahl) gehören nicht zum Mitgliederbereich: kein Zugriff für Mitglieder, nicht in den Einstellungen „Geschützte Dateien“.
