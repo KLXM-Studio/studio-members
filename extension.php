@@ -19,6 +19,9 @@ spl_autoload_register(function (string $class): void {
 });
 
 use Klxm\Members\AdminController;
+use Klxm\Members\LinkSiteController;
+use Klxm\Members\Links;
+use Klxm\Members\LinksController;
 use Klxm\Members\Members;
 use Klxm\Members\Repo;
 use Klxm\Members\SiteController;
@@ -26,12 +29,13 @@ use Klxm\Members\SiteController;
 return [
     'name' => 'members',
     'label' => 'Mitgliederbereich – geschützte Seiten und Dateien',
-    'version' => '0.1.8',
+    'version' => '0.2.0',
     'requires' => '>=1.0.0',
     'description' => 'Geschützte Seiten und Datentabellen mit Anmeldung (Passwort, Passkey, Anmelde-Link), Gruppen, Einladungen und Anträgen; Mitgliederprofile; geschützte Medien.',
     'author' => 'KLXM Crossmedia GmbH and contributors',
     'license' => 'MIT',
     'provides' => ['Menüpunkt „Mitglieder“ (Mitglieder, Gruppen, geschützte Seiten, Dateien, Einstellungen)', 'Anmeldung und Konto unter /mitglieder',
+        'Download-Links: Dateien der Mediathek per Link an Personen ohne Konto (Funktion „Download-Links“, ab Werk aus)',
         'Dateien geschützter Pools der Mediathek für angemeldete Mitglieder', 'Karte „Mitgliederbereich“ in den Seiteneinstellungen', 'Recht „Mitglieder verwalten“'],
     'commands' => ['members:selftest'],
     'usage' => function (): ?string {
@@ -51,6 +55,11 @@ return [
         $x->feature(Members::FEATURE, 'Mitgliederbereich: geschützte Seiten und Dateien', [Members::PERM]);
         $x->permissions('Mitglieder', [Members::PERM => 'Mitglieder, Gruppen, geschützte Seiten und Dateien verwalten']);
         foreach (Repo::tables() as $name => $define) $x->table($name, $define);
+        // Download-Links: eigene Funktion (ab Werk aus) und eigenes Recht – auch für Redaktionen ohne Mitgliederverwaltung
+        $x->feature(Links::FEATURE, 'Download-Links: Dateien der Mediathek per Link weitergeben', [Links::PERM], false);
+        $x->permissions('Mediathek', [Links::PERM => 'Download-Links für Dateien der Mediathek anlegen und verwalten']);
+        foreach (Links::tables() as $name => $define) $x->table($name, $define);
+        $x->docs('manual', ['members-links' => ['id' => 'download-links', 'title' => 'Download-Links: Dateien ohne Konto weitergeben', 'after' => 'medien', 'file' => __DIR__ . '/docs/manual-links.php']]);
         $x->migration(1, fn(Core\Database $db) => Core\Passkeys::ensureTable($db, Members::PASSKEYS));
 
         // Prüfung (health, Übersicht): geschützte Tabelle auf öffentlicher Seite → Besucher sehen dort eine leere Liste
@@ -102,7 +111,23 @@ return [
 
         $x->adminPage(['href' => '/admin/mitglieder', 'label' => 'Mitglieder', 'kind' => 'content', 'icon' => 'users', 'perm' => Members::PERM,
             'feature' => Members::FEATURE, 'description' => 'Mitglieder einladen, Anträge freischalten, Seiten und Dateien schützen']);
-        $x->adminAssets(fn(string $view) => $view === 'members' ? ['css/members-admin.css'] : []);
+        $x->adminAssets(function (string $view): array {
+            $links = Links::on() && can(Links::PERM);
+            return array_merge($view === 'members' || ($links && in_array($view, ['members-links', 'media'], true)) ? ['css/members-admin.css'] : [],
+                $links ? ['js/members-links.js'] : []);
+        });
+        // Download-Links in der Mediathek: Angaben und Texte für members-links.js; je Datei die aktiven Links (Markierung, Abschnitt)
+        $x->adminData(fn(string $view): ?array => Links::on() && can(Links::PERM) ? ['links' => [
+            'api' => url('/admin/api/download-links'), 'add' => url('/admin/api/download-links/{id}/dateien'),
+            'edit' => url('/admin/download-links/{id}'), 'home' => url('/admin/download-links'), 'text' => Links::jsTexts()]] : null);
+        $x->mediaJson(function (array $m): ?array {
+            if (!Links::on() || !can(Links::PERM)) return null;
+            $ref = Links::ref((int) ($m['_pool_id'] ?? $m['id']), Core\Media::pool() ?? ($m['_pool'] ?? null));
+            $l = Links::activeByRef()[$ref] ?? [];
+            return $l ? ['links' => $l] : null;
+        });
+        $x->adminPage(['href' => '/admin/download-links', 'label' => 'Download-Links', 'kind' => 'content', 'icon' => 'link', 'perm' => Links::PERM,
+            'feature' => Links::FEATURE, 'description' => 'Dateien der Mediathek per Link an Personen ohne Konto weitergeben']);
 
         // Seitenbaum: Schloss an geschützten Seiten; Seiteneinstellungen: Karte mit Zugriff
         $x->pageList(function (array $page): array {
@@ -150,6 +175,30 @@ return [
             $r->post(Members::BASE . '/passkey/add-options', [$s, 'passkeyAddOptions']);
             $r->post(Members::BASE . '/passkey/add', [$s, 'passkeyAdd']);
             $r->post(Members::BASE . '/passkey/{id}/entfernen', [$s, 'passkeyDelete']);
+
+            // Download-Links: Seite für Empfänger (ohne Anmeldung) und Verwaltung (Recht members.links)
+            $d = LinkSiteController::class;
+            $r->get(Links::BASE . '/{token}', [$d, 'show']);
+            $r->post(Links::BASE . '/{token}/bestaetigen', [$d, 'confirm']);
+            $r->get(Links::BASE . '/{token}/alle.zip', [$d, 'zip']);
+            $r->get(Links::BASE . '/{token}/datei/{n}', [$d, 'file']);
+            $r->get(Links::BASE . '/{token}/vorschau/{n}', [$d, 'thumb']);
+            $lc = LinksController::class;
+            $lp = Links::PERM;
+            $r->get('/admin/download-links', [$lc, 'index'], $lp);
+            $r->get('/admin/download-links/neu', [$lc, 'create'], $lp);
+            $r->post('/admin/download-links/vorgaben', [$lc, 'saveDefaults'], $lp);
+            $r->post('/admin/download-links', [$lc, 'store'], $lp);
+            $r->get('/admin/api/download-links', [$lc, 'apiList'], $lp);
+            $r->post('/admin/api/download-links', [$lc, 'apiCreate'], $lp);
+            $r->post('/admin/api/download-links/{id}/dateien', [$lc, 'apiAdd'], $lp);
+            $r->get('/admin/download-links/{id}', [$lc, 'edit'], $lp);
+            $r->post('/admin/download-links/{id}', [$lc, 'update'], $lp);
+            $r->post('/admin/download-links/{id}/senden', [$lc, 'send'], $lp);
+            $r->post('/admin/download-links/{id}/widerrufen', [$lc, 'revoke'], $lp);
+            $r->post('/admin/download-links/{id}/reaktivieren', [$lc, 'reactivate'], $lp);
+            $r->post('/admin/download-links/{id}/neuer-link', [$lc, 'renew'], $lp);
+            $r->post('/admin/download-links/{id}/loeschen', [$lc, 'delete'], $lp);
 
             $c = AdminController::class;
             $p = Members::PERM;

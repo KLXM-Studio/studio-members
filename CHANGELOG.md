@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 – 2026-12-13
+
+- **Download-Links:** Dateien der Mediathek per geheimem Link an Personen ohne Konto weitergeben (Presse, Partner, Kunden) – direkt in der Mediathek (Auswahl → „Download-Link erstellen …“, Rechtsklick, „Zu bestehendem Link hinzufügen“, Markierung und Abschnitt je Datei, Link in der Seitenleiste) und unter Verwaltung → Download-Links. Je Link: Empfänger, Nachricht, Ablaufdatum, Downloads je Datei, ZIP, Nutzungshinweis mit Bestätigung, Versand per E-Mail, widerrufen, neuer Link, Abrufe. Seite für Empfänger `/download/{token}` im Layout des Kits mit Vorschaubildern und Bildnachweis. Eigene Funktion „Download-Links“ (ab Werk aus) und eigenes Recht `members.links`; Gäste bekommen weder Konto noch Sitzung.
+
 ## 0.1.8 – 2026-12-09
 
 - PHP 8.5/8.6: Profilfoto ohne `imagedestroy()` (seit PHP 8.5 veraltet, ohne Wirkung).

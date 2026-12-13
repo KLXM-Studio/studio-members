@@ -120,4 +120,23 @@ final class Mail
             return Mailer::send(lt('Ihr Antrag – {site}', ['site' => site_name()]), $text, [(string) $m['email']]);
         });
     }
+    /**
+     * Download-Link an die Empfängerin bzw. den Empfänger (Links): Titel, persönliche Nachricht, Link, Gültigkeit. Antwortadresse =
+     * Person, die den Link verschickt (falls bekannt), damit Rückfragen bei ihr ankommen.
+     */
+    public static function downloadLink(array $l): ?string
+    {
+        $to = trim((string) $l['recipient_email']);
+        if ($to === '') return 'Keine E-Mail-Adresse eingetragen.';
+        $name = trim((string) $l['recipient_name']);
+        $text = ($name !== '' ? lt('Guten Tag {name},', ['name' => $name]) : lt('Guten Tag,')) . "\n\n"
+            . lt('für Sie stehen Dateien zum Herunterladen bereit: „{title}“.', ['title' => (string) $l['title']]) . "\n\n"
+            . (trim((string) $l['message']) !== '' ? trim((string) $l['message']) . "\n\n" : '')
+            . abs_url(Links::url($l)) . "\n\n"
+            . lt('Der Link gilt bis {date}. Bitte geben Sie ihn nicht weiter.', ['date' => \Core\Format::for()->date((string) $l['expires_at'], 'long')]);
+        $o = [];
+        $me = app()->auth->user();
+        if ($me && filter_var((string) ($me['email'] ?? ''), FILTER_VALIDATE_EMAIL)) $o['reply_to'] = (string) $me['email'];
+        return Mailer::send(lt('Dateien für Sie: {title}', ['title' => (string) $l['title']]) . ' – ' . site_name(), $text, [$to], $o);
+    }
 }

@@ -97,3 +97,30 @@
 .mb-profile .mb-f select:not(.mb-vis select) { width: 100%; min-height: 2.75rem; font-size: 1em; }
 .mb-pf__ro { margin: 0; overflow-wrap: anywhere; }
 .mb-sub { margin: .75rem 0 0; font-size: 1.0625em; display: flex; gap: .5rem; align-items: baseline; }
+
+/* Download-Links (/download/{token}): Dateiliste mit Vorschau, Hinweis, ZIP */
+.mb-card--wide { max-width: 56rem; }
+.mb-get__head { display: grid; gap: .5rem; }
+.mb-get__h { margin: 0; font-size: 1.125em; }
+.mb-get__msg, .mb-get__termstext { padding: 1rem 1.25rem; border-radius: var(--mb-r); background: var(--mb-soft); border: 1px solid var(--mb-line); }
+.mb-get__msg p, .mb-get__termstext p, .mb-get__termsread p { margin: 0 0 .75em; }
+.mb-get__msg p:last-child, .mb-get__termstext p:last-child { margin-bottom: 0; }
+.mb-get__terms { padding: 1.25rem; border: 1px solid var(--mb-line); border-radius: var(--mb-r); }
+.mb-check { display: flex; gap: .625rem; align-items: flex-start; cursor: pointer; }
+.mb-check input { inline-size: 1.25rem; block-size: 1.25rem; margin: .125rem 0 0; accent-color: var(--mb-accent); flex: none; }
+.mb-get__all { display: flex; justify-content: flex-start; }
+.mb-get__list { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--mb-line); }
+.mb-get__item { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .875rem 0; border-bottom: 1px solid var(--mb-line); }
+.mb-get__thumb { inline-size: 5rem; block-size: 3.75rem; border-radius: calc(var(--mb-r) * .75); overflow: hidden; background: var(--mb-soft);
+  display: grid; place-items: center; font-size: .75em; font-weight: 700; letter-spacing: .04em; opacity: .9; }
+.mb-get__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.mb-get__info { display: grid; gap: .125rem; min-width: 0; }
+.mb-get__name { font-weight: 600; overflow-wrap: anywhere; }
+.mb-get__meta, .mb-get__credit { font-size: .875em; opacity: .8; }
+.mb-get__gone { font-size: .875em; opacity: .75; }
+.mb-get__termsread summary { cursor: pointer; font-size: .9375em; }
+@media (max-width: 40rem) {
+  .mb-get__item { grid-template-columns: 4rem minmax(0, 1fr); }
+  .mb-get__thumb { inline-size: 4rem; block-size: 3rem; }
+  .mb-get__btn, .mb-get__gone { grid-column: 2; justify-self: start; }
+}

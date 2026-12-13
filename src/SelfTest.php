@@ -128,6 +128,35 @@ final class SelfTest
                 Repo::setTableRule((string) $t['handle'], null);
                 $eq('Tabelle frei', \Core\PageAccess::tableRestricted($t), false);
             }
+
+            echo "Download-Links\n";
+            $eq('Verweis Mediathek', Links::validRef('m:12'), true);
+            $eq('Verweis mit Pfad abgelehnt', Links::validRef('m:../1'), false);
+            $eq('Pool ohne Freigabe abgelehnt', Links::validRef('p:gibtsnicht-xyz:1'), false);
+            $mid = (int) ($db->fetchValue('SELECT id FROM media WHERE deleted_at IS NULL AND pool_ref IS NULL ORDER BY id LIMIT 1') ?: 0);
+            if (!$mid || !Links::media('m:' . $mid)) {
+                echo "  – Rest übersprungen (keine Datei in der Mediathek)\n";
+            } else {
+                [, $err] = Links::save(null, ['title' => '', 'expires' => date('Y-m-d', time() - 86400), 'refs' => []]);
+                $eq('Pflichtangaben geprüft', array_keys($err), ['title', 'expires', 'refs']);
+                [$lid, $err] = Links::save(null, ['title' => 'Selbsttest', 'expires' => date('Y-m-d', time() + 86400), 'refs' => ['m:' . $mid, 'm:' . $mid, 'm:x'], 'max_downloads' => 1, 'allow_zip' => 1]);
+                $l = Links::find($lid);
+                $eq('angelegt, doppelte und ungültige Verweise entfernt', [$err, Links::refs($lid)], [[], ['m:' . $mid]]);
+                $tok = Links::token($l);
+                $eq('Token findet den Link', (int) (Links::byToken($tok)['id'] ?? 0), $lid);
+                $eq('verändertes Token → nichts', Links::byToken(substr($tok, 0, -1) . ($tok[-1] === 'a' ? 'b' : 'a')), null);
+                $eq('fremde ID mit gültiger Prüfsumme → nichts', Links::byToken(($lid + 1) . substr($tok, strlen((string) $lid))), null);
+                $eq('aktiv', Links::state($l), 'active');
+                $eq('in der Mediathek markiert', isset(Links::activeByRef()['m:' . $mid]), true);
+                Links::logDownload($lid, 'm:' . $mid, false, '127.0.0.1');
+                $eq('Kontingent erschöpft', Links::items($l)[0]['left'], 0);
+                Links::renew($lid);
+                $eq('neuer Link: altes Token ungültig', Links::byToken($tok), null);
+                Links::revoke($lid);
+                $eq('widerrufen', Links::state(Links::find($lid)), 'revoked');
+                Links::delete($lid);
+                $eq('gelöscht samt Abrufen', [Links::find($lid), (int) $db->fetchValue('SELECT COUNT(*) FROM members_link_downloads WHERE link_id = ?', [$lid])], [null, 0]);
+            }
         } finally {
             $pdo->rollBack();
             Members::reset();
